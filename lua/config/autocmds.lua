@@ -20,71 +20,36 @@ local function get_project_name()
   return parts[n] and parts[n]:gsub("%-", " ") or ""
 end
 
-local kitty_group = vim.api.nvim_create_augroup("KittyTabTitle", { clear = true })
+-- Skipped in a flatten guest (nvim spawned by Claude/git as $EDITOR): its VimLeave would clear the host tab's title
+if not require("flatten").is_guest() then
+  local kitty_group = vim.api.nvim_create_augroup("KittyTabTitle", { clear = true })
 
-vim.api.nvim_create_autocmd("VimEnter", {
-  group = kitty_group,
-  callback = function()
-    local title = get_project_name()
-    vim.fn.system("kitty @ set-tab-title '" .. title .. "'")
-  end,
-})
+  local function set_tab_title()
+    vim.fn.system("kitty @ set-tab-title '" .. get_project_name() .. "'")
+  end
 
-vim.api.nvim_create_autocmd("VimLeave", {
-  group = kitty_group,
-  callback = function()
-    vim.fn.system("kitty @ set-tab-title ''")
-  end,
-})
+  -- LazyVim loads this file on VeryLazy (after VimEnter) when nvim starts without file args
+  if vim.v.vim_did_enter == 1 then
+    set_tab_title()
+  else
+    vim.api.nvim_create_autocmd("VimEnter", { group = kitty_group, callback = set_tab_title })
+  end
 
--- ╔══════════════════════════════════════════════════════════╗
--- ║               AUTO BEHAVIORS                             ║
--- ╚══════════════════════════════════════════════════════════╝
+  vim.api.nvim_create_autocmd("VimLeave", {
+    group = kitty_group,
+    callback = function()
+      vim.fn.system("kitty @ set-tab-title ''")
+    end,
+  })
 
-local auto_group = vim.api.nvim_create_augroup("CustomAutocmds", { clear = true })
-
--- Highlight khi yank (flash vàng khi copy)
-vim.api.nvim_create_autocmd("TextYankPost", {
-  group = auto_group,
-  callback = function()
-    vim.highlight.on_yank({ higroup = "IncSearch", timeout = 200 })
-  end,
-})
-
--- Auto resize splits khi resize terminal/kitty window
-vim.api.nvim_create_autocmd("VimResized", {
-  group = auto_group,
-  command = "tabdo wincmd =",
-})
-
--- Đóng một số buffer đặc biệt bằng q
-vim.api.nvim_create_autocmd("FileType", {
-  group = auto_group,
-  pattern = { "help", "man", "notify", "qf", "checkhealth", "spectre_panel" },
-  callback = function(event)
-    vim.bo[event.buf].buflisted = false
-    vim.keymap.set("n", "q", "<cmd>close<CR>", { buffer = event.buf, silent = true })
-  end,
-})
-
--- Tự bật spell cho markdown, git commit
-vim.api.nvim_create_autocmd("FileType", {
-  group = auto_group,
-  pattern = { "markdown", "gitcommit", "text" },
-  callback = function()
-    vim.opt_local.spell = true
-    vim.opt_local.wrap = true
-  end,
-})
-
--- Tự tạo parent directory khi save file mới
-vim.api.nvim_create_autocmd("BufWritePre", {
-  group = auto_group,
-  callback = function(event)
-    if event.match:match("^%w%w+:[\\/][\\/]") then
-      return
-    end
-    local file = vim.uv.fs_realpath(event.match) or event.match
-    vim.fn.mkdir(vim.fn.fnamemodify(file, ":p:h"), "p")
-  end,
-})
+  -- Published as kitty user var `nvim_server` so kitty's open-actions can open clicked file links in this nvim
+  if vim.env.KITTY_WINDOW_ID and vim.v.servername ~= "" then
+    vim.fn.system({ "kitty", "@", "set-user-vars", "nvim_server=" .. vim.v.servername })
+    vim.api.nvim_create_autocmd("VimLeave", {
+      group = kitty_group,
+      callback = function()
+        vim.fn.system({ "kitty", "@", "set-user-vars", "nvim_server" })
+      end,
+    })
+  end
+end

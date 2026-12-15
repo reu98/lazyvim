@@ -4,35 +4,6 @@ return {
   -- ║          THAY THẾ VSCODE EXTENSIONS                      ║
   -- ╚══════════════════════════════════════════════════════════╝
 
-  -- ── Code Spell Checker (thay vscode-spell-checker) ─────
-  -- cspell qua nvim-lint — check spelling trong code, comments, strings
-  -- Tạo file .cspell.json ở root project để custom dictionary
-  {
-    "mfussenegger/nvim-lint",
-    opts = {
-      linters_by_ft = {
-        javascript = { "cspell" },
-        typescript = { "cspell" },
-        typescriptreact = { "cspell" },
-        javascriptreact = { "cspell" },
-        go = { "cspell" },
-        rust = { "cspell" },
-        lua = { "cspell" },
-        markdown = { "cspell" },
-      },
-      linters = {
-        cspell = {
-          -- Chỉ show warning, không phải error
-          condition = function(ctx)
-            -- Tắt cspell cho file quá lớn (> 500KB)
-            local fsize = vim.fn.getfsize(ctx.filename)
-            return fsize > 0 and fsize < 500000
-          end,
-        },
-      },
-    },
-  },
-
   -- ── Turbo Console Log (thay vscode extension) ─────────
   -- g?v → insert debug print dưới cursor với biến
   -- g?V → insert ở trên cursor
@@ -69,6 +40,69 @@ return {
   -- ║          AI CLI INTEGRATION                              ║
   -- ╚══════════════════════════════════════════════════════════╝
 
+  -- The extra lazy-loads on its keys; the IDE server must run before `/ide` can find nvim
+  -- provider "none": Claude runs in its own kitty window and joins via `/ide`
+  {
+    "coder/claudecode.nvim",
+    event = "VeryLazy",
+    -- track_selection off: context goes to Claude only via <leader>as / <leader>ab
+    -- auto_start only inside a git repo: a project-folder nvim would also claim every repo below it,
+    -- and Claude skips auto-connect when two IDEs match. Use :ClaudeCodeStart there when needed.
+    opts = {
+      terminal = { provider = "none" },
+      track_selection = false,
+      auto_start = vim.fs.root(vim.fn.getcwd(), ".git") ~= nil,
+    },
+    keys = function(_, keys)
+      -- kitty's `cmdline:` match only sees the window's shell, so find claude among foreground processes
+      local function focus_claude()
+        local ok, data = pcall(vim.json.decode, vim.fn.system({ "kitty", "@", "ls" }))
+        local self_id = tonumber(vim.env.KITTY_WINDOW_ID)
+        if not ok or not self_id then
+          return
+        end
+        local function is_claude(w)
+          return vim.iter(w.foreground_processes):any(function(p)
+            return vim.iter(p.cmdline):any(function(arg)
+              return vim.fs.basename(arg) == "claude"
+            end)
+          end)
+        end
+        for _, osw in ipairs(data) do
+          for _, tab in ipairs(osw.tabs) do
+            local has_self = vim.iter(tab.windows):any(function(w)
+              return w.id == self_id
+            end)
+            local target = has_self and vim.iter(tab.windows):find(is_claude)
+            if target then
+              vim.fn.system({ "kitty", "@", "focus-window", "--match", "id:" .. target.id })
+              return
+            end
+          end
+        end
+      end
+      return vim.list_extend(keys, {
+        {
+          "<leader>as",
+          function()
+            vim.cmd("ClaudeCodeSend")
+            focus_claude()
+          end,
+          mode = "v",
+          desc = "Send to Claude",
+        },
+        {
+          "<leader>ab",
+          function()
+            vim.cmd("ClaudeCodeAdd %")
+            focus_claude()
+          end,
+          desc = "Add current buffer",
+        },
+      })
+    end,
+  },
+
   -- ── flatten.nvim — reuse Neovim instance từ terminal ───
   -- Khi Claude Code hoặc Codex chạy `nvim file.lua` hoặc `git commit`,
   -- file mở trong Neovim instance hiện tại thay vì spawn cái mới.
@@ -81,23 +115,31 @@ return {
         open = "alternate",
       },
       hooks = {
-        -- pipe_path BẮT BUỘC cho kitty — tạo/tìm server socket theo KITTY_PID
         pipe_path = function()
           -- Nested Neovim terminal (`:term`)
           if vim.env.NVIM then
             return vim.env.NVIM
           end
-          -- Kitty terminal — tất cả windows/tabs cùng 1 kitty instance
-          -- sẽ mở file trong Neovim instance đầu tiên
-          if vim.env.KITTY_PID then
-            local addr = ("%s/%s"):format(
-              vim.fn.stdpath("run"),
-              "kitty.nvim-" .. vim.env.KITTY_PID
-            )
-            if not vim.uv.fs_stat(addr) then
-              vim.fn.serverstart(addr)
+          -- Host = the nvim in this kitty tab (it publishes `nvim_server`, see config/autocmds.lua),
+          -- so a repo's Claude never opens files in another repo's nvim
+          local self_id = vim.env.KITTY_WINDOW_ID
+          if not self_id then
+            return
+          end
+          local ok, data =
+            pcall(vim.json.decode, vim.fn.system({ "kitty", "@", "ls", "--match-tab", "window_id:" .. self_id }))
+          if not ok or type(data) ~= "table" then
+            return
+          end
+          for _, osw in ipairs(data) do
+            for _, tab in ipairs(osw.tabs) do
+              for _, w in ipairs(tab.windows) do
+                local sock = w.user_vars and w.user_vars.nvim_server
+                if sock and tostring(w.id) ~= self_id and vim.uv.fs_stat(sock) then
+                  return sock
+                end
+              end
             end
-            return addr
           end
         end,
         post_open = function(bufnr, winnr, ft, is_blocking)
@@ -169,18 +211,6 @@ return {
       },
     },
   },
-
-  -- ── refactoring.nvim ────────────────────────────────────
-  -- Dùng LazyVim extra "lazyvim.plugins.extras.editor.refactoring" (đã enable trong lazyvim.json)
-  -- Keymaps mặc định từ extra:
-  --   <leader>rs  Select Refactor (menu chọn action)
-  --   <leader>ri  Inline Variable
-  --   <leader>rf  Extract Function
-  --   <leader>rF  Extract Function To File
-  --   <leader>rx  Extract Variable
-  --   <leader>rp  Debug Print Variable
-  --   <leader>rc  Debug Cleanup
-  -- Không cần config thủ công — extra đã handle hết
 
   -- ── todo-comments highlight ────────────────────────────
   -- LazyVim đã có, nhưng thêm custom keywords cho AI workflow
