@@ -66,3 +66,11 @@ if not require("flatten").is_guest() then
     })
   end
 end
+
+-- snacks.scroll fires WinScrolled per animation frame and render-markdown re-renders on each, so fast scrolling stutters
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  callback = function(ev)
+    vim.b[ev.buf].snacks_scroll = false
+  end,
+})
