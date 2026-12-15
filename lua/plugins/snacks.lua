@@ -40,6 +40,7 @@ return {
           },
         },
         explorer = {
+          exclude = { "/.git", "/.codegraph" }, -- leading "/" so `x.git` still shows
           win = { list = { keys = { ["H"] = "toggle_all" } } },
         },
       },
