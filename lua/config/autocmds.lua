@@ -52,4 +52,17 @@ if not require("flatten").is_guest() then
       end,
     })
   end
+
+  -- Put nvim in the main (left) pane of kitty's Tall layout. `move_window_to_top` always acts on the
+  -- tab's active window, so the match only lets it run when that window is this nvim (else exit 1, ignored).
+  if vim.env.KITTY_WINDOW_ID then
+    vim.fn.system({
+      "kitty",
+      "@",
+      "action",
+      "--match",
+      "id:" .. vim.env.KITTY_WINDOW_ID .. " and state:active",
+      "move_window_to_top",
+    })
+  end
 end
