@@ -31,8 +31,15 @@ return {
           variable_above = "g?V",
         },
       },
-      -- Prefix dễ tìm và xóa
-      print_tag = "🔍 DEBUG",
+      -- Turbo Console Log style; g?d deletes every line containing print_tag
+      print_tag = "🚀 DBG",
+      display_counter = false,
+      filetypes = {
+        javascript = { left = 'console.log("' },
+        typescript = { left = 'console.log("' },
+        javascriptreact = { left = 'console.log("' },
+        typescriptreact = { left = 'console.log("' },
+      },
     },
   },
 
