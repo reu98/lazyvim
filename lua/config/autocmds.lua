@@ -74,3 +74,40 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.b[ev.buf].snacks_scroll = false
   end,
 })
+
+-- OpenKey (patched fork) composes Telex by sending <BS> + chars, which normal mode runs as commands; keep it English outside insert mode
+local function openkey(mode)
+  vim.system({
+    "osascript",
+    "-l",
+    "JavaScript",
+    "-e",
+    ('ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("com.tuyenmai.openkey.mode", "%s", $(), true)'):format(
+      mode
+    ),
+  })
+end
+
+local openkey_group = vim.api.nvim_create_augroup("OpenKeyMode", { clear = true })
+vim.api.nvim_create_autocmd("InsertLeave", {
+  group = openkey_group,
+  callback = function()
+    openkey("english")
+  end,
+})
+vim.api.nvim_create_autocmd("FocusGained", {
+  group = openkey_group,
+  callback = function()
+    if not vim.fn.mode():find("^i") then
+      openkey("english")
+    end
+  end,
+})
+-- FocusLost/VimLeave hand the saved mode back so other kitty panes (e.g. Claude) keep Vietnamese
+vim.api.nvim_create_autocmd({ "InsertEnter", "FocusLost", "VimLeave" }, {
+  group = openkey_group,
+  callback = function()
+    openkey("restore")
+  end,
+})
+openkey("english")
