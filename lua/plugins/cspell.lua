@@ -4,6 +4,8 @@ return {
     servers = {
       cspell_ls = {
         cmd = { "cspell-lsp", "--stdio", "--config", "/Users/reu98/cspell.json" },
+        -- Default markers include cspell.json, so ~/cspell.json made ~ the LSP root (and LazyVim.root()) outside git repos
+        root_markers = { ".git" },
         filetypes = {
           -- Node.js / TypeScript
           "typescript",
