@@ -219,6 +219,15 @@ return {
     },
   },
 
+  -- ── git-conflict.nvim — resolve conflict inline như VSCode ───
+  -- co ours, ct theirs, cb both, c0 none, ]x / [x next/prev
+  {
+    "akinsho/git-conflict.nvim",
+    version = "*",
+    event = "BufReadPre",
+    opts = {},
+  },
+
   -- ── todo-comments highlight ────────────────────────────
   -- LazyVim đã có, nhưng thêm custom keywords cho AI workflow
   {
