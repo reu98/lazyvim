@@ -41,6 +41,7 @@ return {
         },
         explorer = {
           exclude = { "/.git", "/.codegraph" }, -- leading "/" so `x.git` still shows
+          include = { "/specs" }, -- globally gitignored, still want it visible
           win = { list = { keys = { ["H"] = "toggle_all" } } },
         },
       },
