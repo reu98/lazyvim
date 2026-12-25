@@ -25,7 +25,7 @@ if not require("flatten").is_guest() then
   local kitty_group = vim.api.nvim_create_augroup("KittyTabTitle", { clear = true })
 
   local function set_tab_title()
-    vim.fn.system("kitty @ set-tab-title '" .. get_project_name() .. "'")
+    vim.system({ "kitty", "@", "set-tab-title", get_project_name() })
   end
 
   -- LazyVim loads this file on VeryLazy (after VimEnter) when nvim starts without file args
@@ -44,7 +44,7 @@ if not require("flatten").is_guest() then
 
   -- Published as kitty user var `nvim_server` so kitty's open-actions can open clicked file links in this nvim
   if vim.env.KITTY_WINDOW_ID and vim.v.servername ~= "" then
-    vim.fn.system({ "kitty", "@", "set-user-vars", "nvim_server=" .. vim.v.servername })
+    vim.system({ "kitty", "@", "set-user-vars", "nvim_server=" .. vim.v.servername })
     vim.api.nvim_create_autocmd("VimLeave", {
       group = kitty_group,
       callback = function()
@@ -56,7 +56,7 @@ if not require("flatten").is_guest() then
   -- Put nvim in the main (left) pane of kitty's Tall layout. `move_window_to_top` always acts on the
   -- tab's active window, so the match only lets it run when that window is this nvim (else exit 1, ignored).
   if vim.env.KITTY_WINDOW_ID then
-    vim.fn.system({
+    vim.system({
       "kitty",
       "@",
       "action",
