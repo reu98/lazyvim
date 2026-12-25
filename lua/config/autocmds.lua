@@ -5,19 +5,8 @@
 -- ║               KITTY TAB TITLE SYNC                       ║
 -- ╚══════════════════════════════════════════════════════════╝
 
-local function get_project_name()
-  local cwd = vim.fn.getcwd()
-  local parts = {}
-  for part in cwd:gmatch("[^/]+") do
-    table.insert(parts, part)
-  end
-  local n = #parts
-  if n >= 2 then
-    local repo = parts[n]:gsub("%-", " ")
-    local org = parts[n - 1]:gsub("%-", " ")
-    return org .. " – " .. repo
-  end
-  return parts[n] and parts[n]:gsub("%-", " ") or ""
+local function get_repo_name()
+  return (vim.fs.basename(vim.fn.getcwd()):gsub("%-", " "))
 end
 
 -- Skipped in a flatten guest (nvim spawned by Claude/git as $EDITOR): it would retitle the host tab and move its own pane
@@ -26,7 +15,7 @@ if not require("flatten").is_guest() then
 
   -- Not cleared on exit: without an override kitty shows the active pane's title, which Claude keeps changing
   local function set_tab_title()
-    vim.system({ "kitty", "@", "set-tab-title", get_project_name() })
+    vim.system({ "kitty", "@", "set-tab-title", get_repo_name() })
   end
 
   -- LazyVim loads this file on VeryLazy (after VimEnter) when nvim starts without file args
