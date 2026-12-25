@@ -20,10 +20,11 @@ local function get_project_name()
   return parts[n] and parts[n]:gsub("%-", " ") or ""
 end
 
--- Skipped in a flatten guest (nvim spawned by Claude/git as $EDITOR): its VimLeave would clear the host tab's title
+-- Skipped in a flatten guest (nvim spawned by Claude/git as $EDITOR): it would retitle the host tab and move its own pane
 if not require("flatten").is_guest() then
   local kitty_group = vim.api.nvim_create_augroup("KittyTabTitle", { clear = true })
 
+  -- Not cleared on exit: without an override kitty shows the active pane's title, which Claude keeps changing
   local function set_tab_title()
     vim.system({ "kitty", "@", "set-tab-title", get_project_name() })
   end
@@ -34,13 +35,6 @@ if not require("flatten").is_guest() then
   else
     vim.api.nvim_create_autocmd("VimEnter", { group = kitty_group, callback = set_tab_title })
   end
-
-  vim.api.nvim_create_autocmd("VimLeave", {
-    group = kitty_group,
-    callback = function()
-      vim.fn.system("kitty @ set-tab-title ''")
-    end,
-  })
 
   -- Published as kitty user var `nvim_server` so kitty's open-actions can open clicked file links in this nvim
   if vim.env.KITTY_WINDOW_ID and vim.v.servername ~= "" then
