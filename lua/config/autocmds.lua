@@ -2,28 +2,12 @@
 -- Default autocmds that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/autocmds.lua
 
 -- ╔══════════════════════════════════════════════════════════╗
--- ║               KITTY TAB TITLE SYNC                       ║
+-- ║               KITTY INTEGRATION                          ║
 -- ╚══════════════════════════════════════════════════════════╝
 
-local function get_repo_name()
-  return (vim.fs.basename(vim.fn.getcwd()):gsub("%-", " "))
-end
-
--- Skipped in a flatten guest (nvim spawned by Claude/git as $EDITOR): it would retitle the host tab and move its own pane
+-- Skipped in a flatten guest (nvim spawned by Claude/git as $EDITOR): it would move its own pane
 if not require("flatten").is_guest() then
-  local kitty_group = vim.api.nvim_create_augroup("KittyTabTitle", { clear = true })
-
-  -- Not cleared on exit: without an override kitty shows the active pane's title, which Claude keeps changing
-  local function set_tab_title()
-    vim.system({ "kitty", "@", "set-tab-title", get_repo_name() })
-  end
-
-  -- LazyVim loads this file on VeryLazy (after VimEnter) when nvim starts without file args
-  if vim.v.vim_did_enter == 1 then
-    set_tab_title()
-  else
-    vim.api.nvim_create_autocmd("VimEnter", { group = kitty_group, callback = set_tab_title })
-  end
+  local kitty_group = vim.api.nvim_create_augroup("KittyIntegration", { clear = true })
 
   -- Published as kitty user var `nvim_server` so kitty's open-actions can open clicked file links in this nvim
   if vim.env.KITTY_WINDOW_ID and vim.v.servername ~= "" then
